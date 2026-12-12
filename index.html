@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3a3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Contact Locator</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f2f3ef;--card:#fff;--ink:#1d2b2e;--mut:#6a7778;--nav:#1f3a3d;--acc:#b7864b;--ln:#dfe3dd;--red:#9b3b3b;--grn:#3f6b57}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);text-align:center}
+header{background:linear-gradient(135deg,#1f3a3d,#35595c);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 16px 22px;border-bottom:3px solid var(--acc)}
+header h1{margin:0;font:600 24px Georgia,serif;letter-spacing:.3px}
+header p{margin:4px 0 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#e3cfa8}
+main{margin:0 auto;padding:14px;max-width:520px}
+body.desktop main{max-width:760px;padding:22px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(31,58,61,.07)}
+h3{margin:0 0 10px;font:600 15px Georgia,serif}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--ln);background:#fff;color:var(--nav);padding:7px 12px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
+button.p,.btn.p{background:var(--nav);color:#fff;border-color:var(--nav)}
+button.w{width:100%}button.s{padding:3px 10px;font-size:12px;margin-top:4px}
+button.d{color:var(--red);border-color:#e3c5c5}
+button:disabled{opacity:.5}
+input,select{font:inherit;width:100%;padding:9px;border:1px solid var(--ln);border-radius:8px;margin-bottom:9px;text-align:center;background:#fff}
+label{display:block;font-size:12px;color:var(--mut);margin:0 0 3px}
+.ph{display:flex;gap:6px;align-items:flex-start}.ph b{padding:9px 10px;background:#ecefe9;border-radius:8px;border:1px solid var(--ln);font-weight:600}
+.ph input{flex:1}
+nav{display:flex;justify-content:center;gap:6px;padding:8px;background:#fff;border-bottom:1px solid var(--ln)}
+nav button{border:0;background:none;color:var(--mut);padding:7px 16px;border-radius:18px}
+nav button.on{background:var(--nav);color:#fff}
+body.phone nav{position:fixed;bottom:0;left:0;right:0;z-index:500;border-top:1px solid var(--ln);border-bottom:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+body.phone nav button{flex:1;padding:9px 4px}
+body.phone main{padding-bottom:84px}
+.row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.bdg{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;margin:2px;background:#e4ecea;color:var(--nav)}
+.bdg.m{background:#f3dede;color:var(--red)}.bdg.i{background:#dcebe3;color:var(--grn)}.bdg.h{background:#f0e5d2;color:#7a5f2c}
+.mut{color:var(--mut);font-size:12px}
+.chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.chips button{padding:5px 13px;border-radius:18px}.chips .on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#map{height:62vh;border-radius:12px;border:1px solid var(--ln)}
+#bm{height:300px;border-radius:10px;border:1px solid var(--ln);margin:8px 0}
+a.gm{color:var(--nav);font-weight:600;text-decoration:underline}
+details{text-align:center}summary{cursor:pointer;font-weight:600}
+.ev{border-top:1px solid var(--ln);padding:8px 0;font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(20,35,38,.55);display:flex;align-items:center;justify-content:center;z-index:1000;padding:14px}
+#pm .modal{z-index:1500}
+.sheet{background:#fff;border-radius:14px;padding:16px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--nav);color:#fff;padding:9px 18px;border-radius:24px;z-index:2000;display:none;font-size:13px}
+</style></head>
+<body>
+<header><h1 id="hn">Contact Locator</h1><p id="hs">Every contact, remembered where it happened</p></header>
+<nav id="nav"></nav>
+<main id="v"></main>
+<div id="m"></div><div id="pm"></div><div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ---------- device detection ----------
+function detect(){const t=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&innerWidth<820)||innerWidth<640;document.body.className=t?'phone':'desktop'}
+detect();addEventListener('resize',detect);
+// ---------- storage (IndexedDB) ----------
+const idb=new Promise((res,rej)=>{const r=indexedDB.open('contactlocator',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=rej});
+const load=async()=>{const d=await idb;return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get('db');q.onsuccess=()=>r(q.result);q.onerror=()=>r()})};
+const save=async()=>{const d=await idb;return new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(DB,'db');t.oncomplete=r})};
+// ---------- helpers ----------
+let DB,tab='home',map,bmap,F={q:'',st:'active'},tmpLoc;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>new Date(t).toLocaleString();
+const ll=l=>l?`${l.lat.toFixed(6)}, ${l.lon.toFixed(6)}${l.acc?` (±${Math.round(l.acc)} m)`:''}`:'No GPS';
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2600)};
+const gmaps=(a,o)=>`https://www.google.com/maps/search/?api=1&query=${a},${o}`;
+const nat=s=>{let d=String(s).replace(/\D/g,'');if(d.startsWith('251'))d=d.slice(3);return d.replace(/^0+/,'').slice(0,9)};
+const full=n=>'+251'+n;
+const owner=()=>DB.profile.first+' '+DB.profile.last;
+// ---------- required GPS: ask for what is missing, then retry automatically ----------
+const gps=()=>new Promise(r=>{if(!navigator.geolocation)return r({err:0});navigator.geolocation.getCurrentPosition(p=>r({ok:1,loc:{lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy}}),e=>r({err:e.code}),{enableHighAccuracy:true,timeout:12000,maximumAge:0})});
+const why=e=>e==-1?['No internet connection','Turn on Wi-Fi or mobile data.']:e==1?['Location is not allowed','Allow location for this website in your browser or phone settings.']:e==2?['Device location is off','Turn on Location (GPS) on your device.']:e==3?['No GPS signal yet','Move near a window or outside and wait a moment.']:['Location unavailable','This browser cannot provide a location. Try another browser.'];
+let kick=()=>{},stop=false,pmHtml='';
+function pm(e){const h=e===false?'':`<div class="modal"><div class="sheet"><h3>${why(e)[0]}</h3><p>${why(e)[1]}</p><p class="mut">Saving continues automatically once this is fixed.</p><div class="row"><button class="p" data-act="kick">Try again</button><button data-act="stopLoc">Cancel</button></div></div></div>`;if(h!==pmHtml){pmHtml=h;$('#pm').innerHTML=h}}
+async function acquire(){stop=false;for(;;){const r=navigator.onLine?await gps():{err:-1};if(r.ok){pm(false);return r.loc}pm(r.err);await new Promise(res=>{kick=res;setTimeout(res,3000)});if(stop){pm(false);return null}}}
+['online','focus','visibilitychange'].forEach(n=>addEventListener(n,()=>kick()));
+// ---------- render ----------
+function render(){
+  if(!DB||!DB.profile){$('#nav').innerHTML='';$('#v').innerHTML=`<div class="card"><h3>Create your profile</h3><label>First name</label><input id="fn"><label>Last name</label><input id="ln"><button class="p w" data-act="setup">Continue</button></div>`;return}
+  $('#hn').textContent='Hello, '+DB.profile.first;$('#hs').textContent=DB.profile.last;
+  $('#nav').innerHTML=[['home','Home'],['list','Contacts'],['map','Map'],['hist','History']].map(([k,t])=>`<button class="${tab==k?'on':''}" data-act="tab" data-id="${k}">${t}</button>`).join('');
+  const v=$('#v');if(map){map.remove();map=null}
+  if(tab=='home')v.innerHTML=`<div class="card"><h3>Quick actions</h3><div class="grid">
+  <button data-act="report">Create report</button><button data-act="export">Export</button><button data-act="backup">Export backup</button><button data-act="import">Import</button></div></div>
+  <div class="card"><h3>Add contact</h3><label>Name</label><input id="n" placeholder="Full name" maxlength="80">
+  <label>Phone number</label><div class="ph"><b>+251</b><input id="p" inputmode="numeric" placeholder="9XXXXXXXX"></div>
+  <label>Company (optional)</label><input id="c" maxlength="80"><button class="p w" id="sv" data-act="save">Save contact</button></div>`;
+  if(tab=='list'){v.innerHTML=`<div class="card"><input id="q" placeholder="Search name, phone or company" value="${esc(F.q)}"><div class="chips">${[['active','Active'],['imported','Imported'],['mistake','Mistakes'],['all','All']].map(([k,t])=>`<button class="${F.st==k?'on':''}" data-act="chip" data-id="${k}">${t}</button>`).join('')}</div><div id="lst"></div></div>`;list()}
+  if(tab=='map'){v.innerHTML=`<div id="map"></div><p class="mut">Solid pin: current · faint ring: previous · green: imported · grey: mistake</p>`;drawMap()}
+  if(tab=='hist')hist();
+}
+const match=(c,f)=>{const q=(f.q||'').toLowerCase().replace(/\s/g,'');const s=f.st||'all';
+  if(q&&!(c.name+c.phone+(c.company||'')).toLowerCase().replace(/\s/g,'').includes(q))return false;
+  if(s=='active'&&(c.owner||c.status!='active'))return false;
+  if(s=='imported'&&!c.owner)return false;
+  if(s=='mistake'&&c.status!='mistake')return false;
+  if(f.from&&new Date(c.created)<new Date(f.from))return false;
+  if(f.to&&new Date(c.created)>new Date(f.to+'T23:59:59'))return false;
+  if(f.hasLoc&&!c.loc)return false;return true};
+const badges=c=>`${c.status=='mistake'?'<span class="bdg m">Mistake</span>':'<span class="bdg">Active</span>'}${c.owner?`<span class="bdg i">Imported · ${esc(c.owner)}</span>`:''}`;
+const locBtn=(l,n,t,txt='Location')=>l?`<button class="s" data-act="loc" data-lat="${l.lat}" data-lon="${l.lon}" data-n="${esc(n)}" data-t="${esc(t)}">${txt}</button>`:'';
+function list(){const a=DB.contacts.filter(c=>match(c,F)).sort((x,y)=>new Date(y.created)-new Date(x.created));
+  $('#lst').innerHTML=a.length?a.map(c=>`<div class="card" style="background:#fafbf8"><b>${esc(c.name)}</b><div>${esc(c.phone)}</div><div class="mut">${esc(c.company||'')}</div>${badges(c)}<div class="mut">${fmt(c.created)}<br>${ll(c.loc)}</div>
+  <div class="row">${c.status=='mistake'?`<button data-act="restore" data-id="${c.id}">Restore</button>`:`<a class="btn p" href="tel:${esc(c.phone)}">Call</a>`}${locBtn(c.loc,c.name,'Current location').replace('class="s"','').replace('<button','<button')}${c.status=='mistake'?'':`<button data-act="edit" data-id="${c.id}">Edit</button><button class="d" data-act="mistake" data-id="${c.id}">Mistake</button>`}</div></div>`).join(''):'<p class="mut">No contacts found.</p>'}
+function drawMap(){map=L.map('map').setView([9.03,38.74],6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).addTo(map);
+  const pts=[];DB.contacts.forEach(c=>{const col=c.status=='mistake'?'#8a8f98':c.owner?'#3f6b57':'#1f3a3d';
+    const pop=(t,l)=>`<b>${esc(c.name)}</b><br>${esc(c.phone)}<br>${esc(c.company||'')}<br><i>${t}</i><br><a class="gm" target="_blank" rel="noopener" href="${gmaps(l.lat,l.lon)}">Show on Google Maps</a>`;
+    c.history.filter(h=>h.type=='location'&&h.from).forEach(h=>{L.circleMarker([h.from.lat,h.from.lon],{radius:7,color:col,weight:2,fillOpacity:.1,dashArray:'3'}).addTo(map).bindPopup(pop('Previous location · '+fmt(h.at),h.from));pts.push([h.from.lat,h.from.lon])});
+    if(c.loc){L.circleMarker([c.loc.lat,c.loc.lon],{radius:9,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map).bindPopup(pop('Current location',c.loc));pts.push([c.loc.lat,c.loc.lon])}});
+  if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:16});setTimeout(()=>map&&map.invalidateSize(),150)}
+const hv=h=>h.type=='location'?ll(h.to):esc(h.to??'');
+const hf=h=>h.type=='location'?ll(h.from):esc(h.from??'');
+function hist(){const a=[...DB.contacts].sort((x,y)=>new Date(y.created)-new Date(x.created));
+  $('#v').innerHTML=a.length?a.map(c=>`<div class="card"><details><summary>${esc(c.name)} ${badges(c)}</summary>
+  <p><span class="bdg">CURRENT</span><br>${esc(c.name)} · ${esc(c.phone)}<br>${esc(c.company||'—')}<br>${ll(c.loc)}<br>${locBtn(c.loc,c.name,'Current location')}</p>
+  ${[...c.history].reverse().map(h=>`<div class="ev"><span class="bdg h">PREVIOUS · ${esc(h.type)}</span><br>${h.type=='created'?'Record created':h.type=='mistake'?'Marked as mistake':h.type=='restore'?'Restored to active':h.type=='location'?`From ${hf(h)} ${locBtn(h.from,c.name,'Previous location')}<br>To ${hv(h)} ${locBtn(h.to,c.name,'Location after change')}`:`${hf(h)||'—'} → ${hv(h)}`}<div class="mut">${fmt(h.at)}</div></div>`).join('')}</details></div>`).join(''):'<p class="mut">No history yet.</p>'}
+// ---------- modal ----------
+const modal=h=>$('#m').innerHTML=`<div class="modal"><div class="sheet">${h}<button class="w" style="margin-top:10px" data-act="close">Close</button></div></div>`;
+const rows=l=>l.map(c=>({Name:c.name,Phone:c.phone,Company:c.company||'',Latitude:c.loc?.lat??'',Longitude:c.loc?.lon??'','Accuracy (m)':c.loc?.acc?Math.round(c.loc.acc):'',Status:c.status,Owner:c.owner||owner(),Saved:fmt(c.created)}));
+const hrows=l=>l.flatMap(c=>c.history.map(h=>({Contact:c.name,Type:h.type,Original:h.type=='location'?ll(h.from):h.from??'',Updated:h.type=='location'?ll(h.to):h.to??'',When:fmt(h.at)})));
+function repModal(title,filters){modal(`<h3>${title}</h3>${filters?`<label>Search</label><input id="rq" value="${esc(F.q)}"><label>Status</label><select id="rs"><option value="active">Active</option><option value="imported">Imported</option><option value="mistake">Mistakes</option><option value="all">All</option></select><label>From</label><input type="date" id="rf"><label>To</label><input type="date" id="rt"><label>Location</label><select id="rl"><option value="">Any</option><option value="1">Has GPS location</option></select>`:''}<p class="mut" id="rc"></p><div class="row"><button class="p" data-act="pdf">PDF</button><button class="p" data-act="xlsx">Excel</button></div>`);
+  if(!filters)return $('#rc').textContent=DB.contacts.filter(c=>match(c,{st:'active'})).length+' active contacts';repCount()}
+const rf=()=>$('#rq')?{q:$('#rq').value,st:$('#rs').value,from:$('#rf').value,to:$('#rt').value,hasLoc:$('#rl').value}:{st:'active'};
+const repCount=()=>{const e=$('#rc');if(e)e.textContent=DB.contacts.filter(c=>match(c,rf())).length+' records selected'};
+document.addEventListener('input',e=>{
+  if(e.target.id=='p'||e.target.id=='ep')e.target.value=nat(e.target.value);
+  if(e.target.id=='q'){F.q=e.target.value;list()}
+  if(e.target.closest('.sheet'))repCount()});
+// ---------- actions ----------
+const A={
+ async setup(){const f=$('#fn').value.trim(),l=$('#ln').value.trim();if(!f||!l)return toast('Enter first and last name');DB={v:1,profile:{first:f.slice(0,40),last:l.slice(0,40)},contacts:[]};await save();render()},
+ tab(id){tab=id;render()},
+ chip(id){F.st=id;render()},
+ kick(){kick()},
+ stopLoc(){stop=true;kick()},
+ close(){if(bmap){bmap.remove();bmap=null}$('#m').innerHTML=''},
+ loc(id,b){const{lat,lon,n,t}=b.dataset,a=+lat,o=+lon;
+  modal(`<h3>${esc(n)}</h3><span class="bdg h">${esc(t)}</span><p class="mut">${a.toFixed(6)}, ${o.toFixed(6)}</p><div id="bm"></div><a class="gm" target="_blank" rel="noopener" href="${gmaps(a,o)}">Show on Google Maps</a>`);
+  bmap=L.map('bm').setView([a,o],19);
+  const st=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).addTo(bmap);
+  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri',maxZoom:19});
+  L.control.layers({Street:st,Satellite:sat}).addTo(bmap);
+  L.circleMarker([a,o],{radius:10,color:'#fff',weight:2,fillColor:'#1f3a3d',fillOpacity:.95}).addTo(bmap);
+  setTimeout(()=>bmap&&bmap.invalidateSize(),150)},
+ async save(){const n=$('#n').value.trim(),p=nat($('#p').value),c=$('#c').value.trim();
+  if(!n)return toast('Name is required');if(p.length!=9)return toast('Enter a valid 9-digit phone number');
+  const b=$('#sv');b.disabled=true;b.textContent='Getting location…';const loc=await acquire();
+  if(!loc){b.disabled=false;b.textContent='Save contact';return toast('Not saved: a location is required')}
+  const now=new Date().toISOString();
+  DB.contacts.push({id:uid(),name:n.slice(0,80),phone:full(p),company:c.slice(0,80),loc,created:now,status:'active',owner:null,history:[{id:uid(),type:'created',from:null,to:n,at:now}]});
+  await save();toast('Contact saved with location');render()},
+ async mistake(id){const c=DB.contacts.find(x=>x.id==id);c.status='mistake';c.history.push({id:uid(),type:'mistake',at:new Date().toISOString()});await save();list()},
+ async restore(id){const c=DB.contacts.find(x=>x.id==id);c.status='active';c.history.push({id:uid(),type:'restore',at:new Date().toISOString()});await save();list()},
+ edit(id){const c=DB.contacts.find(x=>x.id==id);tmpLoc=null;
+  modal(`<h3>Edit contact</h3><label>Name</label><input id="en" value="${esc(c.name)}"><label>Phone</label><div class="ph"><b>+251</b><input id="ep" inputmode="numeric" value="${esc(nat(c.phone))}"></div><label>Company</label><input id="ec" value="${esc(c.company||'')}"><p class="mut" id="el">${ll(c.loc)}</p><button class="w" data-act="upLoc">Update location to here</button><button class="p w" style="margin-top:10px" data-act="doEdit" data-id="${id}">Save changes</button>`)},
+ async upLoc(){$('#el').textContent='Locating…';const l=await acquire();if(l){tmpLoc=l;$('#el').textContent='New: '+ll(l)}else $('#el').textContent='Location not updated'},
+ async doEdit(id){const c=DB.contacts.find(x=>x.id==id),at=new Date().toISOString();
+  const n=$('#en').value.trim().slice(0,80),p=nat($('#ep').value),co=$('#ec').value.trim().slice(0,80);
+  if(!n||p.length!=9)return toast('Valid name and 9-digit phone required');
+  const ev=(type,from,to)=>c.history.push({id:uid(),type,from,to,at});
+  if(n!=c.name){ev('name',c.name,n);c.name=n}
+  if(full(p)!=c.phone){ev('phone',c.phone,full(p));c.phone=full(p)}
+  if(co!=(c.company||'')){ev('company',c.company||'',co);c.company=co}
+  if(tmpLoc){ev('location',c.loc,tmpLoc);c.loc=tmpLoc}
+  await save();A.close();toast('Changes saved');render()},
+ report(){repModal('Create report',true)},
+ export(){repModal('Export',false)},
+ pdf(){const l=DB.contacts.filter(c=>match(c,rf())),d=new jspdf.jsPDF();
+  d.setFontSize(14);d.text('Contact Report · '+owner(),14,15);d.setFontSize(9);d.text('Generated '+fmt(new Date()),14,21);
+  d.autoTable({startY:26,styles:{fontSize:7},head:[['Name','Phone','Company','Latitude','Longitude','Status','Saved']],body:l.map(c=>[c.name,c.phone,c.company||'',c.loc?.lat?.toFixed(6)||'',c.loc?.lon?.toFixed(6)||'',c.status+(c.owner?' ('+c.owner+')':''),fmt(c.created)])});
+  const h=hrows(l);if(h.length)d.autoTable({startY:d.lastAutoTable.finalY+8,styles:{fontSize:7},head:[['Contact','Type','Original','Updated','When']],body:h.map(r=>Object.values(r))});
+  d.save('contact-report.pdf')},
+ xlsx(){const l=DB.contacts.filter(c=>match(c,rf())),wb=XLSX.utils.book_new(),add=(n,r)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(r.length?r:[{}]),n);
+  add('Active contacts',rows(l.filter(c=>c.status=='active')));add('History',hrows(l));
+  add('Locations',l.filter(c=>c.loc).map(c=>({Contact:c.name,Latitude:c.loc.lat,Longitude:c.loc.lon,'Accuracy (m)':c.loc.acc?Math.round(c.loc.acc):'',Saved:fmt(c.created)})));
+  add('Mistakes',rows(l.filter(c=>c.status=='mistake')));XLSX.writeFile(wb,'contacts.xlsx')},
+ backup(){const b=new Blob([JSON.stringify({format:'contactbackup',version:1,exported:new Date().toISOString(),owner:DB.profile,contacts:DB.contacts})],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=`${DB.profile.first}-${new Date().toISOString().slice(0,10)}.contactbackup`;a.click();toast('Backup exported')},
+ import(){const i=document.createElement('input');i.type='file';i.accept='.contactbackup,.json,application/json';i.onchange=()=>i.files[0]&&readBackup(i.files[0]);i.click()},
+ async doImport(){const ids=new Set(DB.contacts.map(c=>c.id));let n=0;
+  PEND.contacts.forEach(c=>{if(ids.has(c.id))return;DB.contacts.push({...c,owner:c.owner||PEND.own});n++});
+  await save();A.close();toast(n+' records imported');F.st='imported';tab='list';render()}
+};
+let PEND;
+function readBackup(f){const r=new FileReader();r.onload=()=>{try{
+  const j=JSON.parse(r.result);if(j.format!='contactbackup'||!Array.isArray(j.contacts))throw 0;
+  const s=(x,m)=>String(x??'').slice(0,m);
+  const cs=j.contacts.filter(c=>c&&typeof c.id=='string'&&typeof c.name=='string'&&typeof c.phone=='string').map(c=>({id:s(c.id,80),name:s(c.name,80),phone:s(c.phone,20),company:s(c.company,80),
+   loc:c.loc&&isFinite(c.loc.lat)&&isFinite(c.loc.lon)?{lat:+c.loc.lat,lon:+c.loc.lon,acc:+c.loc.acc||null}:null,created:isNaN(new Date(c.created))?new Date().toISOString():c.created,
+   status:c.status=='mistake'?'mistake':'active',owner:c.owner?s(c.owner,90):null,
+   history:Array.isArray(c.history)?c.history.filter(h=>h&&h.at&&h.type).map(h=>({id:s(h.id||uid(),80),type:s(h.type,12),from:h.from??null,to:h.to??null,at:h.at})):[]}));
+  const own=j.owner?s(j.owner.first,40)+' '+s(j.owner.last,40):'Unknown';const ids=new Set(DB.contacts.map(c=>c.id)),dup=cs.filter(c=>ids.has(c.id)).length;
+  PEND={own,contacts:cs};
+  modal(`<h3>Backup preview</h3><p><b>${esc(f.name)}</b></p><p>Original owner: <span class="bdg i">${esc(own)}</span></p>
+  <p>${cs.length} records · ${cs.filter(c=>c.status=='active').length} active · ${cs.filter(c=>c.status=='mistake').length} mistakes</p>
+  <p class="mut">${dup} duplicate IDs will be skipped; nothing existing is overwritten. Imported records stay separate and labeled.</p>
+  ${cs.slice(0,6).map(c=>`<div class="ev">${esc(c.name)} · ${esc(c.phone)}</div>`).join('')}
+  <button class="p w" style="margin-top:10px" data-act="doImport" ${cs.length-dup?'':'disabled'}>Restore ${cs.length-dup} records</button>`)
+  }catch(e){toast('Invalid backup file')}};r.readAsText(f)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&A[b.dataset.act])A[b.dataset.act](b.dataset.id,b)});
+(async()=>{DB=await load()||{};render()})();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
